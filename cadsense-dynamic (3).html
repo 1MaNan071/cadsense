@@ -1,0 +1,2066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CADSense AI - Design Validation Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0e16;
+    --surface:#10151f;
+    --surface-2:#161d29;
+    --border:#222b3a;
+    --border-soft:#1a222f;
+    --text:#e7edf6;
+    --text-dim:#8a96ab;
+    --text-faint:#5b6779;
+    --accent:#38bdf8;
+    --accent-soft:rgba(56,189,248,0.12);
+    --critical:#f43f5e;
+    --high:#fb923c;
+    --medium:#facc15;
+    --low:#34d399;
+    --radius:12px;
+    --radius-sm:8px;
+    --mono:'JetBrains Mono', monospace;
+    --sans:'Inter', sans-serif;
+  }
+
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+
+  .bg-grid{
+    position:fixed; inset:0; z-index:-1;
+    background-image:
+      linear-gradient(rgba(56,189,248,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(56,189,248,0.05) 1px, transparent 1px);
+    background-size:42px 42px;
+    background-position:center;
+    mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(0,0,0,0.9), transparent 75%);
+  }
+
+  .app{
+    max-width:1360px;
+    margin:0 auto;
+    padding:24px 24px 60px;
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+  }
+
+  /* ===== Top bar ===== */
+  .topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:24px;
+    padding:14px 20px;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    flex-wrap:wrap;
+  }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand-logo{ width:38px; height:38px; flex-shrink:0; }
+  .brand-text{ display:flex; flex-direction:column; line-height:1.15; }
+  .brand-name{ font-family:var(--mono); font-weight:700; font-size:1.05rem; letter-spacing:0.02em; }
+  .brand-name .accent{ color:var(--accent); }
+  .brand-tag{ font-size:0.72rem; color:var(--text-dim); letter-spacing:0.04em; text-transform:uppercase; }
+
+  .file-info{
+    display:flex; align-items:center; gap:14px;
+    font-family:var(--mono); font-size:0.8rem; color:var(--text-dim);
+    flex-wrap:wrap;
+  }
+  .file-info .file-name{ color:var(--text); font-weight:500; }
+  .file-info .sep{ color:var(--border); }
+  .status{ display:flex; align-items:center; gap:6px; color:var(--low); }
+  .status-dot{
+    width:8px; height:8px; border-radius:50%; background:var(--low);
+    box-shadow:0 0 0 0 rgba(52,211,153,0.6);
+    animation:status-pulse 2s infinite;
+  }
+  @keyframes status-pulse{
+    0%{ box-shadow:0 0 0 0 rgba(52,211,153,0.55); }
+    70%{ box-shadow:0 0 0 6px rgba(52,211,153,0); }
+    100%{ box-shadow:0 0 0 0 rgba(52,211,153,0); }
+  }
+
+  .score-badge{ display:flex; align-items:center; gap:12px; }
+  .score-ring-wrap{ position:relative; width:64px; height:64px; }
+  .score-ring-wrap svg{ width:64px; height:64px; transform:rotate(-90deg); }
+  .ring-bg{ fill:none; stroke:var(--border-soft); stroke-width:6; }
+  .ring-fg{
+    fill:none; stroke:var(--text-faint); stroke-width:6; stroke-linecap:round;
+    stroke-dasharray:213.6; stroke-dashoffset:213.6;
+    transition:stroke-dashoffset 0.7s ease, stroke 0.4s ease;
+  }
+  .score-text{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-family:var(--mono); font-weight:700; font-size:1.05rem;
+  }
+  .score-meta{ display:flex; flex-direction:column; }
+  .score-meta .score-num-label{ font-size:0.7rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.06em; }
+  .score-meta .score-sub{ font-size:0.78rem; color:var(--text-faint); margin-top:2px; }
+
+  /* ===== Toolbar ===== */
+  .toolbar{
+    display:flex; align-items:flex-end; gap:20px; flex-wrap:wrap;
+    padding:16px 20px;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+  }
+  .field{ display:flex; flex-direction:column; gap:6px; min-width:220px; }
+  .field label{
+    font-size:0.72rem; color:var(--text-dim); text-transform:uppercase;
+    letter-spacing:0.06em; font-weight:600;
+  }
+  .field label span{ color:var(--accent); font-family:var(--mono); text-transform:none; letter-spacing:0; }
+
+  select{
+    background:var(--surface-2);
+    color:var(--text);
+    border:1px solid var(--border);
+    border-radius:var(--radius-sm);
+    padding:9px 12px;
+    font-family:var(--sans);
+    font-size:0.85rem;
+    cursor:pointer;
+    appearance:none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%238a96ab' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;
+    background-position:right 12px center;
+    padding-right:32px;
+  }
+  select:focus{ outline:2px solid var(--accent); outline-offset:1px; }
+
+  input[type="range"]{
+    -webkit-appearance:none; appearance:none;
+    width:100%; height:4px; border-radius:2px;
+    background:var(--border);
+    outline:none;
+  }
+  input[type="range"]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:16px; height:16px; border-radius:50%;
+    background:var(--accent);
+    border:3px solid var(--bg);
+    box-shadow:0 0 0 1px var(--accent);
+    cursor:pointer;
+    margin-top:0;
+  }
+  input[type="range"]::-moz-range-thumb{
+    width:16px; height:16px; border-radius:50%;
+    background:var(--accent); border:3px solid var(--bg);
+    box-shadow:0 0 0 1px var(--accent); cursor:pointer;
+  }
+
+  .toolbar-actions{ display:flex; gap:10px; margin-left:auto; }
+
+  .btn{
+    font-family:var(--sans);
+    font-size:0.85rem;
+    font-weight:600;
+    padding:10px 18px;
+    border-radius:var(--radius-sm);
+    border:1px solid transparent;
+    cursor:pointer;
+    transition:all 0.15s ease;
+    white-space:nowrap;
+  }
+  .btn:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .btn-primary{ background:var(--accent); color:#06121c; }
+  .btn-primary:hover{ background:#5ecbfa; }
+  .btn-primary:disabled{ background:var(--border); color:var(--text-faint); cursor:not-allowed; }
+  .btn-secondary{ background:var(--surface-2); color:var(--text); border-color:var(--border); }
+  .btn-secondary:hover{ border-color:var(--accent); color:var(--accent); }
+  .btn-ghost{
+    background:transparent; color:var(--text-dim); border:1px solid var(--border);
+    font-size:0.72rem; padding:6px 10px; border-radius:var(--radius-sm); cursor:pointer;
+    font-family:var(--mono); letter-spacing:0.03em;
+  }
+  .btn-ghost:hover{ color:var(--accent); border-color:var(--accent); }
+  .btn-ghost.on{ color:var(--accent); border-color:var(--accent); background:var(--accent-soft); }
+
+  /* ===== Panels ===== */
+  .panel{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
+  .panel-header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 18px;
+    border-bottom:1px solid var(--border-soft);
+  }
+  .panel-header h2{
+    font-size:0.82rem; font-weight:700; text-transform:uppercase;
+    letter-spacing:0.07em; color:var(--text-dim); margin:0;
+  }
+  .badge-count{
+    font-family:var(--mono); font-size:0.78rem; font-weight:700;
+    background:var(--surface-2); color:var(--accent);
+    border:1px solid var(--border); border-radius:999px;
+    padding:2px 10px;
+  }
+
+  /* ===== Main grid ===== */
+  .main-grid{
+    display:grid;
+    grid-template-columns:1.55fr 1fr;
+    gap:18px;
+    align-items:stretch;
+  }
+
+  .viewport-panel{ min-height:0; }
+  .viewport{
+    position:relative;
+    height:480px;
+    background:radial-gradient(circle at 50% 35%, #101a26 0%, #080c12 75%);
+  }
+  #three-canvas{ position:absolute; inset:0; display:block; }
+  .markers-layer{ position:absolute; inset:0; pointer-events:none; }
+
+  .marker{
+    position:absolute; top:0; left:0;
+    width:12px; height:12px;
+    margin:-6px 0 0 -6px;
+    border-radius:50%;
+    pointer-events:auto;
+    opacity:1;
+    transition:opacity 0.35s ease;
+    cursor:pointer;
+  }
+  .marker.hidden{ opacity:0; pointer-events:none; }
+  .marker.critical{ background:var(--critical); box-shadow:0 0 14px var(--critical); }
+  .marker.high{ background:var(--high); box-shadow:0 0 14px var(--high); }
+  .marker.medium{ background:var(--medium); box-shadow:0 0 14px var(--medium); }
+  .marker.low{ background:var(--low); box-shadow:0 0 14px var(--low); }
+  .marker::after{
+    content:''; position:absolute; inset:-7px; border-radius:50%;
+    border:1px solid currentColor; opacity:0.7;
+    animation:marker-ring 2.2s infinite ease-out;
+  }
+  .marker.critical::after{ border-color:var(--critical); }
+  .marker.high::after{ border-color:var(--high); }
+  .marker.medium::after{ border-color:var(--medium); }
+  .marker.low::after{ border-color:var(--low); }
+  @keyframes marker-ring{
+    0%{ transform:scale(0.5); opacity:0.8; }
+    100%{ transform:scale(2.4); opacity:0; }
+  }
+  .marker.locate-pulse::before{
+    content:''; position:absolute; inset:-16px; border-radius:50%;
+    border:2px solid var(--accent);
+    animation:locate-flare 1.4s ease-out;
+  }
+  @keyframes locate-flare{
+    0%{ transform:scale(0.4); opacity:1; }
+    100%{ transform:scale(3.2); opacity:0; }
+  }
+
+  .scan-overlay{
+    position:absolute; inset:0;
+    display:none;
+    flex-direction:column; align-items:center; justify-content:flex-end;
+    background:linear-gradient(180deg, rgba(8,12,18,0.15), rgba(8,12,18,0.65));
+    padding:20px;
+    z-index:5;
+  }
+  .scan-overlay.active{ display:flex; }
+  .scan-line{
+    position:absolute; left:0; right:0; height:2px;
+    background:linear-gradient(90deg, transparent, var(--accent), transparent);
+    box-shadow:0 0 12px var(--accent);
+    animation:scan-move 1.4s linear infinite;
+  }
+  @keyframes scan-move{
+    0%{ top:0%; }
+    100%{ top:100%; }
+  }
+  .scan-text{
+    font-family:var(--mono); font-size:0.78rem; color:var(--accent);
+    background:rgba(10,14,22,0.7); border:1px solid var(--border);
+    border-radius:var(--radius-sm); padding:8px 14px;
+    letter-spacing:0.02em;
+  }
+  .scan-progress{
+    margin-top:8px;
+    width:260px; height:3px; background:var(--border); border-radius:2px; overflow:hidden;
+  }
+  .scan-progress-fill{
+    height:100%; background:var(--accent); width:0%;
+    transition:width 0.3s ease;
+    box-shadow:0 0 8px var(--accent);
+  }
+
+  .viewport-hint{
+    position:absolute; top:14px; right:16px;
+    font-family:var(--mono); font-size:0.68rem; color:var(--text-faint);
+    background:rgba(10,14,22,0.55); border:1px solid var(--border-soft);
+    border-radius:999px; padding:4px 10px;
+  }
+
+  .viewport-legend{
+    position:absolute; top:14px; left:16px;
+    display:flex; gap:12px; flex-wrap:wrap;
+    font-family:var(--mono); font-size:0.66rem; color:var(--text-dim);
+    background:rgba(10,14,22,0.55); border:1px solid var(--border-soft);
+    border-radius:999px; padding:5px 12px;
+  }
+  .legend-item{ display:flex; align-items:center; gap:5px; }
+  .legend-dot{ width:8px; height:8px; border-radius:50%; }
+  .legend-dot.critical{ background:var(--critical); }
+  .legend-dot.high{ background:var(--high); }
+  .legend-dot.medium{ background:var(--medium); }
+  .legend-dot.low{ background:var(--low); }
+
+  .viewport-footer{
+    display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap;
+    padding:10px 18px;
+    font-family:var(--mono); font-size:0.7rem; color:var(--text-faint);
+    border-top:1px solid var(--border-soft);
+  }
+
+  /* ===== Violation log ===== */
+  .log-panel{ height:100%; }
+  .violation-list{
+    flex:1;
+    overflow-y:auto;
+    padding:14px;
+    display:flex; flex-direction:column; gap:10px;
+    max-height:480px;
+  }
+  .violation-list::-webkit-scrollbar{ width:8px; }
+  .violation-list::-webkit-scrollbar-track{ background:transparent; }
+  .violation-list::-webkit-scrollbar-thumb{ background:var(--border); border-radius:8px; }
+
+  .violation-card{
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    border-left:3px solid var(--text-faint);
+    border-radius:var(--radius-sm);
+    padding:12px 14px;
+    animation:fadeInUp 0.35s ease both;
+    transition:box-shadow 0.3s ease;
+  }
+  .violation-card.critical{ border-left-color:var(--critical); }
+  .violation-card.high{ border-left-color:var(--high); }
+  .violation-card.medium{ border-left-color:var(--medium); }
+  .violation-card.low{ border-left-color:var(--low); }
+  .violation-card.flash{ box-shadow:0 0 0 2px var(--accent); }
+  @keyframes fadeInUp{
+    from{ opacity:0; transform:translateY(6px); }
+    to{ opacity:1; transform:translateY(0); }
+  }
+
+  .vc-top{ display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+  .severity-badge{
+    font-family:var(--mono); font-size:0.62rem; font-weight:700;
+    text-transform:uppercase; letter-spacing:0.06em;
+    padding:2px 8px; border-radius:999px;
+  }
+  .severity-badge.critical{ background:rgba(244,63,94,0.16); color:var(--critical); }
+  .severity-badge.high{ background:rgba(251,146,60,0.16); color:var(--high); }
+  .severity-badge.medium{ background:rgba(250,204,21,0.16); color:var(--medium); }
+  .severity-badge.low{ background:rgba(52,211,153,0.16); color:var(--low); }
+  .vc-id{ font-family:var(--mono); font-size:0.7rem; color:var(--text-faint); }
+  .vc-conf{ font-family:var(--mono); font-size:0.7rem; color:var(--text-faint); margin-left:auto; }
+  .vc-delta{
+    font-family:var(--mono); font-size:0.62rem; padding:1px 6px; border-radius:999px;
+  }
+  .vc-delta.up{ background:rgba(244,63,94,0.15); color:var(--critical); }
+  .vc-delta.down{ background:rgba(52,211,153,0.15); color:var(--low); }
+  .vc-delta.same{ background:rgba(138,150,171,0.1); color:var(--text-faint); }
+
+  .violation-card h3{ margin:0 0 6px; font-size:0.92rem; font-weight:600; }
+  .vc-feature, .vc-method, .vc-suggestion{ font-size:0.78rem; color:var(--text-dim); margin:0 0 4px; line-height:1.45; }
+  .vc-suggestion strong{ color:var(--text); }
+  .locate-btn{
+    margin-top:8px;
+    background:transparent; border:1px solid var(--border); color:var(--accent);
+    font-family:var(--mono); font-size:0.7rem; padding:5px 10px;
+    border-radius:var(--radius-sm); cursor:pointer; letter-spacing:0.03em;
+  }
+  .locate-btn:hover{ background:var(--accent-soft); }
+
+  .empty-state{
+    margin:auto; text-align:center; padding:30px 18px; color:var(--text-dim);
+  }
+  .empty-state h3{ margin:0 0 8px; font-size:0.95rem; color:var(--text); }
+  .empty-state p{ font-size:0.82rem; line-height:1.55; margin:0; }
+  .empty-state strong{ color:var(--accent); font-family:var(--mono); font-weight:600; }
+
+  /* ===== Stats row ===== */
+  .stats-row{
+    display:grid;
+    grid-template-columns:repeat(4, 1fr);
+    gap:14px;
+  }
+  .stat-card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:16px 18px;
+    transition:border-color 0.3s ease;
+  }
+  .stat-card.flash-update{ border-color:var(--accent); }
+  .stat-label{
+    font-size:0.7rem; color:var(--text-dim); text-transform:uppercase;
+    letter-spacing:0.06em; font-weight:600; margin-bottom:8px;
+  }
+  .stat-value{ font-family:var(--mono); font-size:1.5rem; font-weight:700; color:var(--text); transition:color 0.3s; }
+  .stat-value.accent{ color:var(--accent); }
+  .stat-sub{ font-size:0.7rem; color:var(--text-faint); margin-top:4px; }
+
+  /* ===== Charts ===== */
+  .charts-row{
+    display:grid;
+    grid-template-columns:1fr 1.4fr;
+    gap:18px;
+  }
+  .chart-panel{ height:300px; }
+  .chart-wrap{ flex:1; padding:14px 18px; position:relative; }
+
+  /* ===== Activity log ===== */
+  .activity-panel{ }
+  .activity-log{
+    padding:12px 16px;
+    font-family:var(--mono);
+    font-size:0.72rem;
+    color:var(--text-faint);
+    line-height:1.8;
+    max-height:120px;
+    overflow-y:auto;
+    display:flex;
+    flex-direction:column;
+    gap:1px;
+  }
+  .activity-log::-webkit-scrollbar{ width:4px; }
+  .activity-log::-webkit-scrollbar-thumb{ background:var(--border); border-radius:4px; }
+  .log-line{ display:flex; gap:10px; align-items:baseline; }
+  .log-ts{ color:var(--text-faint); flex-shrink:0; }
+  .log-msg{ }
+  .log-msg.ok{ color:var(--low); }
+  .log-msg.warn{ color:var(--medium); }
+  .log-msg.err{ color:var(--critical); }
+  .log-msg.info{ color:var(--accent); }
+  .log-msg.dim{ color:var(--text-faint); }
+  .log-cursor{
+    display:inline-block; width:6px; height:12px;
+    background:var(--accent); margin-left:4px; vertical-align:middle;
+    animation:blink 1.1s step-end infinite;
+  }
+  @keyframes blink{ 0%,100%{opacity:1;} 50%{opacity:0;} }
+
+  /* ===== Plugin strip ===== */
+  .plugin-strip{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    padding:9px 16px;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-left:3px solid var(--accent);
+    border-radius:var(--radius);
+    font-family:var(--mono); font-size:0.7rem; color:var(--text-faint);
+  }
+  .ps-label{
+    font-size:0.62rem; text-transform:uppercase; letter-spacing:0.08em;
+    color:var(--accent); font-weight:700;
+    border:1px solid rgba(56,189,248,0.4); border-radius:999px;
+    padding:2px 9px; flex-shrink:0;
+  }
+  .ps-item{ display:flex; align-items:center; gap:4px; }
+  .ps-key{ color:var(--text-dim); }
+  .ps-val{ color:var(--text); }
+  .ps-val.live-update{ transition:color 0.3s; }
+  .ps-val.live-update.flash{ color:var(--accent); }
+  .ps-sep{ color:var(--border); }
+  .ps-sim-note{
+    margin-left:auto; font-size:0.62rem; color:var(--text-faint);
+    border:1px dashed var(--border); border-radius:999px; padding:2px 9px;
+    white-space:nowrap;
+  }
+  .ps-heartbeat{
+    width:6px; height:6px; border-radius:50%; background:var(--low);
+    animation:hb 2s ease infinite;
+    flex-shrink:0;
+  }
+  @keyframes hb{
+    0%,100%{ transform:scale(1); opacity:0.8; }
+    50%{ transform:scale(1.5); opacity:1; }
+  }
+
+  /* ===== Footer ===== */
+  .footer{
+    text-align:center; font-size:0.75rem; color:var(--text-faint);
+    padding-top:8px; line-height:1.6;
+  }
+  .footer strong{ color:var(--text-dim); }
+
+  /* ===== Toast ===== */
+  .toast{
+    position:fixed; bottom:24px; right:24px;
+    background:var(--surface-2); border:1px solid var(--accent);
+    color:var(--text); font-size:0.82rem; font-family:var(--sans);
+    padding:12px 18px; border-radius:var(--radius-sm);
+    box-shadow:0 8px 24px rgba(0,0,0,0.4);
+    opacity:0; transform:translateY(12px);
+    transition:all 0.3s ease;
+    pointer-events:none;
+    z-index:50;
+    max-width:360px;
+  }
+  .toast.show{ opacity:1; transform:translateY(0); }
+
+  /* ===== Responsive ===== */
+  @media (max-width: 980px){
+    .main-grid{ grid-template-columns:1fr; }
+    .charts-row{ grid-template-columns:1fr; }
+    .stats-row{ grid-template-columns:repeat(2, 1fr); }
+    .viewport{ height:380px; }
+    .violation-list{ max-height:380px; }
+    .toolbar-actions{ margin-left:0; width:100%; }
+    .btn{ flex:1; }
+  }
+  @media (max-width: 600px){
+    .app{ padding:14px 12px 40px; }
+    .topbar{ flex-direction:column; align-items:flex-start; }
+    .file-info{ font-size:0.72rem; }
+    .stats-row{ grid-template-columns:1fr 1fr; }
+  }
+
+  /* ===== Analysis Detail Panel ===== */
+  .analysis-panel{ display:none; }
+  .analysis-panel.visible{ display:flex; flex-direction:column; }
+  .analysis-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:14px;
+    padding:16px;
+  }
+  @media(max-width:900px){ .analysis-grid{ grid-template-columns:1fr 1fr; } }
+  @media(max-width:600px){ .analysis-grid{ grid-template-columns:1fr; } }
+  .analysis-section{
+    background:var(--surface-2);
+    border:1px solid var(--border-soft);
+    border-radius:var(--radius-sm);
+    padding:14px 16px;
+  }
+  .analysis-section-title{
+    font-size:0.68rem; font-weight:700; text-transform:uppercase;
+    letter-spacing:0.08em; color:var(--accent); margin:0 0 12px;
+    border-bottom:1px solid var(--border-soft); padding-bottom:7px;
+  }
+  .analysis-kv{ display:flex; flex-direction:column; gap:7px; }
+  .analysis-row{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .analysis-key{ font-size:0.72rem; color:var(--text-dim); flex-shrink:0; }
+  .analysis-val{
+    font-family:var(--mono); font-size:0.75rem; color:var(--text);
+    text-align:right; word-break:break-all;
+  }
+  .analysis-val.ok{ color:var(--low); }
+  .analysis-val.warn{ color:var(--medium); }
+  .analysis-val.err{ color:var(--critical); }
+  .analysis-val.hi{ color:var(--high); }
+  .analysis-val.accent{ color:var(--accent); }
+
+  .feature-table{ width:100%; border-collapse:collapse; font-size:0.72rem; }
+  .feature-table th{
+    text-align:left; font-size:0.62rem; text-transform:uppercase; letter-spacing:0.06em;
+    color:var(--text-faint); padding:0 6px 6px 0; font-weight:600; border-bottom:1px solid var(--border-soft);
+  }
+  .feature-table td{ padding:5px 6px 5px 0; color:var(--text-dim); border-bottom:1px solid rgba(34,43,58,0.4); vertical-align:top; }
+  .feature-table td:last-child{ font-family:var(--mono); font-size:0.7rem; }
+  .feat-ok{ color:var(--low); }
+  .feat-warn{ color:var(--medium); }
+  .feat-err{ color:var(--critical); }
+
+  .rec-list{ display:flex; flex-direction:column; gap:8px; }
+  .rec-item{
+    background:var(--surface); border:1px solid var(--border-soft);
+    border-radius:6px; padding:10px 12px;
+    font-size:0.74rem; color:var(--text-dim); line-height:1.5;
+  }
+  .rec-item strong{ color:var(--text); display:block; margin-bottom:2px; font-size:0.76rem; }
+  .rec-item .rec-tag{
+    display:inline-block; font-family:var(--mono); font-size:0.6rem;
+    padding:1px 7px; border-radius:999px; margin-bottom:4px;
+  }
+  .rec-tag.critical{ background:rgba(244,63,94,0.14); color:var(--critical); }
+  .rec-tag.high{ background:rgba(251,146,60,0.14); color:var(--high); }
+  .rec-tag.medium{ background:rgba(250,204,21,0.14); color:var(--medium); }
+  .rec-tag.info{ background:rgba(56,189,248,0.14); color:var(--accent); }
+
+  .gnn-metrics{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .gnn-metric-item{
+    background:var(--surface); border:1px solid var(--border-soft);
+    border-radius:6px; padding:10px 12px; text-align:center;
+  }
+  .gnn-metric-val{ font-family:var(--mono); font-size:1.1rem; font-weight:700; color:var(--accent); }
+  .gnn-metric-key{ font-size:0.62rem; color:var(--text-faint); text-transform:uppercase; letter-spacing:0.05em; margin-top:2px; }
+
+  .analysis-panel-toggle-row{
+    display:flex; justify-content:center; padding:6px 16px 14px;
+  }
+  .btn-expand{
+    background:transparent; border:1px solid var(--border);
+    color:var(--text-dim); font-family:var(--mono); font-size:0.7rem;
+    padding:5px 16px; border-radius:999px; cursor:pointer;
+    letter-spacing:0.03em; transition:all 0.15s;
+  }
+  .btn-expand:hover{ border-color:var(--accent); color:var(--accent); }
+
+  /* fill in pre-scan --  fields */
+  .pre-fill{ color:var(--text-faint) !important; font-style:italic; }
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="app">
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-logo" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="10" cy="30" r="4" fill="#38bdf8"/>
+        <circle cx="30" cy="30" r="4" fill="#38bdf8" opacity="0.55"/>
+        <circle cx="20" cy="9" r="4.5" fill="#38bdf8"/>
+        <line x1="10" y1="30" x2="20" y2="9" stroke="#38bdf8" stroke-width="1.4" opacity="0.6"/>
+        <line x1="30" y1="30" x2="20" y2="9" stroke="#38bdf8" stroke-width="1.4" opacity="0.6"/>
+        <line x1="10" y1="30" x2="30" y2="30" stroke="#38bdf8" stroke-width="1.4" opacity="0.35"/>
+      </svg>
+      <div class="brand-text">
+        <span class="brand-name">CADSense<span class="accent">AI</span></span>
+        <span class="brand-tag">Design Validation Console</span>
+      </div>
+    </div>
+
+    <div class="file-info">
+      <span class="file-name" id="fileNameEl">bracket_mount_rev05.sldprt</span>
+      <span class="sep">|</span>
+      <span id="cadVersionEl">SolidWorks 2024 SP4</span>
+      <span class="sep">|</span>
+      <span id="faceEdgeEl">1,248 faces · 2,764 edges</span>
+      <span class="sep">|</span>
+      <span id="partIdEl">Part ID: BSM-2024-0437</span>
+      <span class="sep">|</span>
+      <span class="status"><span class="status-dot"></span> Plugin connected</span>
+    </div>
+
+    <div class="score-badge">
+      <div class="score-ring-wrap">
+        <svg viewBox="0 0 80 80">
+          <circle class="ring-bg" cx="40" cy="40" r="34"></circle>
+          <circle class="ring-fg" id="scoreRing" cx="40" cy="40" r="34"></circle>
+        </svg>
+        <div class="score-text" id="scoreValue">--</div>
+      </div>
+      <div class="score-meta">
+        <span class="score-num-label">Compliance score</span>
+        <span class="score-sub" id="scoreSub">Awaiting scan</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Plugin connection strip -->
+  <div class="plugin-strip">
+    <span class="ps-heartbeat" id="psHeartbeat"></span>
+    <span class="ps-label">Plugin</span>
+    <span class="ps-item"><span class="ps-key">Type:</span><span class="ps-val">Native SolidWorks Add-in v2.1.0</span></span>
+    <span class="ps-sep">·</span>
+    <span class="ps-item"><span class="ps-key">Session:</span><span class="ps-val live-update" id="psSession">CSN-20240613-0092</span></span>
+    <span class="ps-sep">·</span>
+    <span class="ps-item"><span class="ps-key">Inference server:</span><span class="ps-val">inference.cadsense.ai</span></span>
+    <span class="ps-sep">·</span>
+    <span class="ps-item"><span class="ps-key">Last stream:</span><span class="ps-val live-update" id="psLastStream">--</span></span>
+    <span class="ps-sep">·</span>
+    <span class="ps-item"><span class="ps-key">Checksum:</span><span class="ps-val live-update" id="psChecksum">sha256:8f3c4a…d91e</span></span>
+    <span class="ps-sep">·</span>
+    <span class="ps-item"><span class="ps-key">Latency:</span><span class="ps-val live-update" id="psLatency">--</span></span>
+    <span class="ps-sep">·</span>
+    <span class="ps-item"><span class="ps-key">CAD platforms:</span><span class="ps-val">CATIA V5/V6 · SolidWorks · PTC Creo</span></span>
+    <span class="ps-sim-note">⚠ simulated</span>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="field">
+      <label for="profileSelect">Active design standard</label>
+      <select id="profileSelect">
+        <option value="hero">Hero MotoCorp - Body Panel Std v3</option>
+        <option value="bajaj">Bajaj Auto - Chassis DFM Std</option>
+        <option value="tvs">TVS Motor - GD&amp;T Profile B</option>
+        <option value="varroc">Varroc Internal QMS (strict)</option>
+      </select>
+    </div>
+    <div class="field" style="flex:1;">
+      <label for="thresholdSlider">Confidence threshold &nbsp;<span id="thresholdValue">0.75</span></label>
+      <input type="range" id="thresholdSlider" min="0.50" max="1.00" step="0.01" value="0.75">
+    </div>
+    <div class="toolbar-actions">
+      <button class="btn btn-primary" id="runBtn">Run Validation</button>
+      <button class="btn btn-secondary" id="exportBtn">Export PDF Report</button>
+    </div>
+  </div>
+
+  <!-- Main grid -->
+  <div class="main-grid">
+    <section class="panel viewport-panel">
+      <div class="panel-header">
+        <h2>3D Model Viewer</h2>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-ghost" id="autoRotateBtn">Auto-rotate: off</button>
+        </div>
+      </div>
+      <div class="viewport" id="viewport">
+        <canvas id="three-canvas"></canvas>
+        <div class="markers-layer" id="markersLayer"></div>
+        <div class="viewport-legend">
+          <span class="legend-item"><span class="legend-dot critical"></span>Critical</span>
+          <span class="legend-item"><span class="legend-dot high"></span>High</span>
+          <span class="legend-item"><span class="legend-dot medium"></span>Medium</span>
+          <span class="legend-item"><span class="legend-dot low"></span>Low</span>
+        </div>
+        <div class="viewport-hint">Drag to orbit · scroll to zoom</div>
+        <div class="scan-overlay" id="scanOverlay">
+          <div class="scan-line"></div>
+          <div class="scan-text" id="scanText">Initializing…</div>
+          <div class="scan-progress"><div class="scan-progress-fill" id="scanProgressFill"></div></div>
+        </div>
+      </div>
+      <div class="viewport-footer">
+        <span id="vfLeft">B-Rep graph ready for scan</span>
+        <span id="vfRight">Violations highlighted in-viewport within 800 ms</span>
+      </div>
+    </section>
+
+    <section class="panel log-panel" style="display:flex;flex-direction:column;">
+      <div class="panel-header">
+        <h2>Violation Log</h2>
+        <span class="badge-count" id="violationCount">0</span>
+      </div>
+      <div class="violation-list" id="violationList"></div>
+    </section>
+  </div>
+
+  <!-- Stats row -->
+  <div class="stats-row">
+    <div class="stat-card" id="statCardFaces">
+      <div class="stat-label">Faces analyzed</div>
+      <div class="stat-value" id="statFaces">--</div>
+      <div class="stat-sub" id="statFacesSub">&nbsp;</div>
+    </div>
+    <div class="stat-card" id="statCardTime">
+      <div class="stat-label">Inference time</div>
+      <div class="stat-value" id="statTime">--</div>
+      <div class="stat-sub" id="statTimeSub">&nbsp;</div>
+    </div>
+    <div class="stat-card" id="statCardViolations">
+      <div class="stat-label">Violations found</div>
+      <div class="stat-value accent" id="statViolations">--</div>
+      <div class="stat-sub" id="statViolationsSub">&nbsp;</div>
+    </div>
+    <div class="stat-card" id="statCardStandard">
+      <div class="stat-label">Active standard</div>
+      <div class="stat-value" id="statStandard" style="font-size:0.95rem; line-height:1.4;">--</div>
+      <div class="stat-sub" id="statStandardSub">&nbsp;</div>
+    </div>
+  </div>
+
+  <!-- Charts + Activity row -->
+  <div class="charts-row">
+    <section class="panel chart-panel">
+      <div class="panel-header"><h2>Severity Distribution</h2></div>
+      <div class="chart-wrap"><canvas id="severityChart" style="display:block;width:100%;height:220px;"></canvas></div>
+    </section>
+    <section class="panel chart-panel">
+      <div class="panel-header">
+        <h2>Compliance Score Trend</h2>
+        <span style="font-family:var(--mono);font-size:0.68rem;color:var(--text-faint);" id="scanCountLabel">0 scans this session</span>
+      </div>
+      <div class="chart-wrap"><canvas id="trendChart" style="display:block;width:100%;height:220px;"></canvas></div>
+    </section>
+  </div>
+
+  <!-- Analysis Detail Panel (shown after scan) -->
+  <section class="panel analysis-panel" id="analysisPanel">
+    <div class="panel-header">
+      <h2>Validation Analysis Report</h2>
+      <span style="font-family:var(--mono);font-size:0.68rem;color:var(--text-faint);" id="analysisScanLabel">—</span>
+    </div>
+    <div class="analysis-grid">
+
+      <!-- Part metadata -->
+      <div class="analysis-section">
+        <p class="analysis-section-title">Part Metadata</p>
+        <div class="analysis-kv">
+          <div class="analysis-row"><span class="analysis-key">Part file</span><span class="analysis-val">bracket_mount_rev05.sldprt</span></div>
+          <div class="analysis-row"><span class="analysis-key">Revision</span><span class="analysis-val" id="aRevision">—</span></div>
+          <div class="analysis-row"><span class="analysis-key">CAD platform</span><span class="analysis-val">SolidWorks 2024 SP4</span></div>
+          <div class="analysis-row"><span class="analysis-key">Part ID</span><span class="analysis-val">BSM-2024-0437</span></div>
+          <div class="analysis-row"><span class="analysis-key">Designer</span><span class="analysis-val">R. Sharma / IndoriPohe</span></div>
+          <div class="analysis-row"><span class="analysis-key">Created</span><span class="analysis-val">2024-09-12</span></div>
+          <div class="analysis-row"><span class="analysis-key">Last modified</span><span class="analysis-val" id="aLastMod">—</span></div>
+          <div class="analysis-row"><span class="analysis-key">File size</span><span class="analysis-val" id="aFileSize">—</span></div>
+          <div class="analysis-row"><span class="analysis-key">B-Rep faces</span><span class="analysis-val" id="aFaces">—</span></div>
+          <div class="analysis-row"><span class="analysis-key">B-Rep edges</span><span class="analysis-val" id="aEdges">—</span></div>
+        </div>
+      </div>
+
+      <!-- Material & mechanical -->
+      <div class="analysis-section">
+        <p class="analysis-section-title">Material &amp; Mechanical Properties</p>
+        <div class="analysis-kv">
+          <div class="analysis-row"><span class="analysis-key">Material</span><span class="analysis-val accent">AISI 1045 Steel</span></div>
+          <div class="analysis-row"><span class="analysis-key">Density</span><span class="analysis-val">7.85 g/cm³</span></div>
+          <div class="analysis-row"><span class="analysis-key">Tensile strength</span><span class="analysis-val">585 MPa</span></div>
+          <div class="analysis-row"><span class="analysis-key">Yield strength</span><span class="analysis-val">450 MPa</span></div>
+          <div class="analysis-row"><span class="analysis-key">Young's modulus</span><span class="analysis-val">200 GPa</span></div>
+          <div class="analysis-row"><span class="analysis-key">Poisson ratio</span><span class="analysis-val">0.29</span></div>
+          <div class="analysis-row"><span class="analysis-key">Hardness</span><span class="analysis-val">170 HB</span></div>
+          <div class="analysis-row"><span class="analysis-key">Mass (computed)</span><span class="analysis-val" id="aMass">—</span></div>
+          <div class="analysis-row"><span class="analysis-key">Volume</span><span class="analysis-val" id="aVolume">—</span></div>
+          <div class="analysis-row"><span class="analysis-key">Surface area</span><span class="analysis-val" id="aSurfaceArea">—</span></div>
+        </div>
+      </div>
+
+      <!-- GNN inference metrics -->
+      <div class="analysis-section">
+        <p class="analysis-section-title">GNN Inference Metrics</p>
+        <div class="gnn-metrics" id="gnnMetrics">
+          <div class="gnn-metric-item"><div class="gnn-metric-val" id="gnnLayers">4</div><div class="gnn-metric-key">GAT Layers</div></div>
+          <div class="gnn-metric-item"><div class="gnn-metric-val" id="gnnHeads">8</div><div class="gnn-metric-key">Attn Heads</div></div>
+          <div class="gnn-metric-item"><div class="gnn-metric-val" id="gnnInference">—</div><div class="gnn-metric-key">Infer ms</div></div>
+          <div class="gnn-metric-item"><div class="gnn-metric-val" id="gnnEdges">—</div><div class="gnn-metric-key">Graph Edges</div></div>
+          <div class="gnn-metric-item"><div class="gnn-metric-val" id="gnnNodes">—</div><div class="gnn-metric-key">Graph Nodes</div></div>
+          <div class="gnn-metric-item"><div class="gnn-metric-val" id="gnnRules">47</div><div class="gnn-metric-key">Rules Fired</div></div>
+        </div>
+        <div class="analysis-kv" style="margin-top:12px;">
+          <div class="analysis-row"><span class="analysis-key">Model version</span><span class="analysis-val accent">GATv2-B-Rep-2.4.1</span></div>
+          <div class="analysis-row"><span class="analysis-key">Trained on</span><span class="analysis-val">2M+ industrial CAD parts</span></div>
+          <div class="analysis-row"><span class="analysis-key">Val mAP</span><span class="analysis-val ok">0.923</span></div>
+          <div class="analysis-row"><span class="analysis-key">Rule engine</span><span class="analysis-val">Symbolic v3.1.2</span></div>
+          <div class="analysis-row"><span class="analysis-key">Batch ID</span><span class="analysis-val" id="gnnBatch">—</span></div>
+        </div>
+      </div>
+
+      <!-- Tolerance audit -->
+      <div class="analysis-section">
+        <p class="analysis-section-title">Dimensional Tolerance Audit</p>
+        <table class="feature-table">
+          <thead><tr><th>Feature</th><th>Nominal</th><th>Actual</th><th>Status</th></tr></thead>
+          <tbody id="toleranceTable">
+            <tr><td>Fillet R (boss)</td><td>2.0 mm</td><td id="tolFillet">—</td><td id="tolFilletSt">—</td></tr>
+            <tr><td>Wall thickness</td><td>1.5 mm</td><td id="tolWall">—</td><td id="tolWallSt">—</td></tr>
+            <tr><td>Draft angle</td><td>1.5°</td><td id="tolDraft">—</td><td id="tolDraftSt">—</td></tr>
+            <tr><td>Thread depth</td><td>12.0 mm</td><td id="tolThread">—</td><td id="tolThreadSt">—</td></tr>
+            <tr><td>Bolt PCD</td><td>64.00 mm</td><td id="tolPCD">—</td><td id="tolPCDSt">—</td></tr>
+            <tr><td>Weld clearance</td><td>25.0 mm</td><td id="tolWeld">—</td><td id="tolWeldSt">—</td></tr>
+            <tr><td>Surface Ra</td><td>≤1.6 µm</td><td id="tolRa">—</td><td id="tolRaSt">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Feature breakdown -->
+      <div class="analysis-section">
+        <p class="analysis-section-title">Feature Recognition Breakdown</p>
+        <table class="feature-table">
+          <thead><tr><th>Feature type</th><th>Count</th><th>Flagged</th></tr></thead>
+          <tbody id="featureTable">
+            <tr><td>Fillets / chamfers</td><td id="ffFillet">—</td><td id="ffFilletF">—</td></tr>
+            <tr><td>Holes / threads</td><td id="ffHole">—</td><td id="ffHoleF">—</td></tr>
+            <tr><td>Planar faces</td><td id="ffPlanar">—</td><td id="ffPlanarF">—</td></tr>
+            <tr><td>Cylindrical faces</td><td id="ffCyl">—</td><td id="ffCylF">—</td></tr>
+            <tr><td>Extruded bosses</td><td id="ffBoss">—</td><td id="ffBossF">—</td></tr>
+            <tr><td>Drafted faces</td><td id="ffDraft">—</td><td id="ffDraftF">—</td></tr>
+            <tr><td>Weld edges</td><td id="ffWeld">—</td><td id="ffWeldF">—</td></tr>
+            <tr><td>GD&amp;T annotations</td><td id="ffGDT">—</td><td id="ffGDTF">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Recommendations -->
+      <div class="analysis-section">
+        <p class="analysis-section-title">AI Recommendations</p>
+        <div class="rec-list" id="recList">
+          <div class="rec-item"><span class="rec-tag info">info</span><strong>Run validation to generate recommendations</strong>Suggestions will appear here after scan.</div>
+        </div>
+      </div>
+
+    </div>
+    <div class="analysis-panel-toggle-row">
+      <button class="btn-expand" id="analysisCollapseBtn" onclick="document.getElementById('analysisPanel').classList.remove('visible')">▲ Collapse analysis</button>
+    </div>
+  </section>
+
+  <!-- Activity log -->
+  <section class="panel activity-panel">
+    <div class="panel-header">
+      <h2>System Activity Log</h2>
+      <span style="font-family:var(--mono);font-size:0.68rem;color:var(--text-faint);">live</span>
+    </div>
+    <div class="activity-log" id="activityLog">
+      <div class="log-line">
+        <span class="log-ts" id="initTs">--:--:--</span>
+        <span class="log-msg info">CADSense AI console initialised — prototype mode active</span>
+      </div>
+      <div class="log-line">
+        <span class="log-ts" id="pluginTs">--:--:--</span>
+        <span class="log-msg ok">Plugin simulation layer loaded — SolidWorks Add-in v2.1.0</span>
+      </div>
+      <div class="log-line">
+        <span class="log-ts" id="brepTs">--:--:--</span>
+        <span class="log-msg dim">B-Rep graph (1,248 faces, 2,764 edges) pre-loaded from fixture</span>
+      </div>
+      <div class="log-line">
+        <span class="log-ts" id="ruleTs">--:--:--</span>
+        <span class="log-msg dim">Rule engine warm — 4 standards available</span>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <strong>CADSense AI</strong> prototype console — Team IndoriPohe, PS9: AI-Driven Design Intelligence for Early-Stage CAD Validation.<br>
+    <span style="color:var(--text-faint)">
+      ⚠ <strong style="color:var(--text-dim)">No live plugin integration in this prototype.</strong>
+      All CAD data (B-Rep graph, part metadata, violations) is simulated to demonstrate the intended production workflow.<br>
+      In production, native add-ins for <strong style="color:var(--text-dim)">CATIA V5/V6, SolidWorks</strong> and <strong style="color:var(--text-dim)">PTC Creo</strong> will stream live B-Rep graphs to the CADSense inference server, triggering real-time GNN + symbolic rule evaluation and returning results within ~800 ms.
+    </span>
+  </footer>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+
+/* ============================================================
+   DYNAMIC SIMULATION HELPERS
+   ============================================================ */
+
+function fmtTime(d){
+  return d.toLocaleTimeString('en-GB',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+function fmtDatetime(d){
+  return d.toLocaleString('en-IN',{
+    year:'numeric',month:'2-digit',day:'2-digit',
+    hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false
+  }).replace(',','');
+}
+function randBetween(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+function randFloat(a,b,dp=2){ return parseFloat((Math.random()*(b-a)+a).toFixed(dp)); }
+function randHex(len){ return Array.from({length:len},()=>Math.floor(Math.random()*16).toString(16)).join(''); }
+
+/* Stamp the initial log lines with real times */
+const nowInit = new Date();
+document.getElementById('initTs').textContent   = fmtTime(nowInit);
+document.getElementById('pluginTs').textContent = fmtTime(new Date(nowInit.getTime()+120));
+document.getElementById('brepTs').textContent   = fmtTime(new Date(nowInit.getTime()+280));
+document.getElementById('ruleTs').textContent   = fmtTime(new Date(nowInit.getTime()+390));
+
+/* Live clock on plugin strip last-stream field */
+function updateLastStream(){
+  const el = document.getElementById('psLastStream');
+  const ts = fmtDatetime(new Date());
+  el.textContent = ts;
+  el.classList.add('flash');
+  setTimeout(()=>el.classList.remove('flash'), 600);
+}
+
+/* Simulate a heartbeat that updates the latency every ~3 s */
+function updatePluginHeartbeat(){
+  const latEl = document.getElementById('psLatency');
+  const ms = randBetween(18,72);
+  latEl.textContent = `${ms} ms`;
+  latEl.classList.add('flash');
+  setTimeout(()=>latEl.classList.remove('flash'), 500);
+}
+setInterval(updatePluginHeartbeat, 3100);
+updatePluginHeartbeat();
+
+/* Activity log append */
+function appendLog(msg, cls='dim'){
+  const log = document.getElementById('activityLog');
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  line.innerHTML = `<span class="log-ts">${fmtTime(new Date())}</span><span class="log-msg ${cls}">${msg}</span>`;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+  /* keep max 60 lines */
+  while(log.children.length > 60) log.removeChild(log.firstChild);
+}
+
+/* Periodic ambient log entries to make it feel alive */
+const ambientMsgs = [
+  ['Plugin heartbeat acknowledged — RTT 24 ms','dim'],
+  ['B-Rep checksum verified (sha256 match)','ok'],
+  ['Inference server ping: 200 OK','ok'],
+  ['GAT model weights cached in memory','dim'],
+  ['Symbolic rules engine idle','dim'],
+  ['Session token refreshed','info'],
+  ['Memory pressure normal — 128 MB used / 2 GB limit','dim'],
+  ['B-Rep topology index rebuilt (1,248 nodes, 2,764 edges)','dim'],
+  ['CATIA V5 rule set updated to v3.1.2','info'],
+  ['Auto-save checkpoint written','dim'],
+  ['Rule engine warm-up pass complete (0 violations)','ok'],
+];
+let ambientIdx = 0;
+setInterval(()=>{
+  const [msg, cls] = ambientMsgs[ambientIdx % ambientMsgs.length];
+  appendLog(msg, cls);
+  ambientIdx++;
+}, 4800);
+
+/* ============================================================
+   DATA
+   ============================================================ */
+const PROFILES = {
+  hero:   'Hero MotoCorp - Body Panel Std v3',
+  bajaj:  'Bajaj Auto - Chassis DFM Std',
+  tvs:    'TVS Motor - GD&T Profile B',
+  varroc: 'Varroc Internal QMS (strict)',
+};
+
+const SEVERITY_FACTOR = { critical: 8, high: 5, medium: 3, low: 1 };
+
+/* Base violations — weight gets slightly jittered each scan */
+const BASE_VIOLATIONS = [
+  { id:'V001', severity:'critical', baseWeight:0.92, name:'Fillet radius below minimum',
+    feature:'Surface curvature radius measured at 1.1 mm against a 2 mm minimum',
+    method:'GNN node classifier (GAT)',
+    suggestion:'Increase fillet to minimum 2 mm per DIN 509',
+    pos:[-1.6, 0.45, 1.2], profiles:['hero','bajaj','tvs','varroc'] },
+  { id:'V002', severity:'high', baseWeight:0.81, name:'Wall thickness below threshold',
+    feature:'B-Rep face offset distance of 1.1 mm against a 1.5 mm minimum',
+    method:'Symbolic rules engine',
+    suggestion:'Redesign wall section to a minimum of 1.5 mm',
+    pos:[0.5, 1.75, 0.95], profiles:['hero','bajaj','varroc'] },
+  { id:'V003', severity:'high', baseWeight:0.77, name:'Missing GD&T datum reference',
+    feature:'Annotation node absent on the primary reference face',
+    method:'GAT attention head on annotation graph',
+    suggestion:'Add primary datum plane reference A',
+    pos:[-0.5, 0.45, -1.0], profiles:['hero','bajaj','tvs','varroc'] },
+  { id:'V004', severity:'medium', baseWeight:0.63, name:'Draft angle noncompliance',
+    feature:'Face normal vs pull direction angle of 0.8° against a 1.5° minimum',
+    method:'Symbolic rule: angle below 1.5° on moulded face',
+    suggestion:'Apply a 2° draft angle on the identified face',
+    pos:[-2.05, 1.9, -0.55], profiles:['hero','tvs','varroc'] },
+  { id:'V005', severity:'high', baseWeight:0.71, name:'Weld joint access constraint',
+    feature:'Inter-part clearance edge measured at 18 mm against a 25 mm minimum',
+    method:'GNN edge classifier on assembly graph',
+    suggestion:'Increase clearance to 25 mm for welding tool access',
+    pos:[-1.8, 0.45, 0], profiles:['hero','bajaj','varroc'] },
+  { id:'V006', severity:'medium', baseWeight:0.58, name:'Fastener thread depth insufficient',
+    feature:'Hole depth of 9 mm against a required 1.5 × M8 = 12 mm',
+    method:'Symbolic rule: depth less than 1.5 × diameter',
+    suggestion:'Deepen the threaded bore to 1.5 × M8 = 12 mm',
+    pos:[1.3, 0.45, 0], profiles:['hero','tvs','varroc'] },
+  { id:'V007', severity:'low', baseWeight:0.56, name:'Surface roughness Ra deviation',
+    feature:'Ra 3.2 µm measured on mating face; Ra ≤ 1.6 µm required per callout',
+    method:'Symbolic rule: surface finish annotation node comparison',
+    suggestion:'Apply fine machining pass or update surface finish callout to ≤ 1.6 µm Ra',
+    pos:[0.9, 0.45, -1.1], profiles:['hero','bajaj','tvs','varroc'] },
+  { id:'V008', severity:'medium', baseWeight:0.61, name:'Bolt hole pattern symmetry error',
+    feature:'4× M8 bolt circle deviates 0.3 mm from nominal 64 mm PCD',
+    method:'GNN edge classifier on topology graph',
+    suggestion:'Correct hole positions to within ±0.05 mm on the 64 mm bolt circle',
+    pos:[0.5, 0.45, 0.9], profiles:['hero','bajaj','varroc'] },
+];
+
+/* Live violations — weights get jittered each scan */
+let VIOLATIONS = BASE_VIOLATIONS.map(v => ({...v, weight: v.baseWeight}));
+
+/* Previous violation weights for delta display */
+let prevWeights = {};
+
+function jitterViolations(){
+  prevWeights = {};
+  VIOLATIONS.forEach(v => { prevWeights[v.id] = v.weight; });
+  VIOLATIONS = BASE_VIOLATIONS.map(v => ({
+    ...v,
+    weight: parseFloat(Math.min(0.99, Math.max(0.50, v.baseWeight + randFloat(-0.04, 0.04))).toFixed(2))
+  }));
+}
+
+/* ============================================================
+   APP STATE
+   ============================================================ */
+const state = {
+  profile: 'hero',
+  threshold: 0.75,
+  hasRun: false,
+  scanCount: 0,
+  lastFaces: 1248,
+  lastEdges: 2764,
+  lastInferenceMs: null,
+};
+let currentVisible = [];
+let currentScore = 0;
+let runningScan = false;
+
+/* ============================================================
+   CANVAS 2D WIREFRAME VIEWPORT (no external deps)
+   ============================================================ */
+const viewport = document.getElementById('viewport');
+const canvas   = document.getElementById('three-canvas');
+const markersLayer = document.getElementById('markersLayer');
+const ctx = canvas.getContext('2d');
+
+/* ---- 3D math helpers ---- */
+function mat4Mul(a, b){
+  const r = new Float32Array(16);
+  for(let i=0;i<4;i++) for(let j=0;j<4;j++){
+    let s=0; for(let k=0;k<4;k++) s+=a[i*4+k]*b[k*4+j]; r[i*4+j]=s;
+  }
+  return r;
+}
+function mat4RotY(a){
+  const c=Math.cos(a),s=Math.sin(a);
+  return new Float32Array([c,0,s,0, 0,1,0,0, -s,0,c,0, 0,0,0,1]);
+}
+function mat4RotX(a){
+  const c=Math.cos(a),s=Math.sin(a);
+  return new Float32Array([1,0,0,0, 0,c,-s,0, 0,s,c,0, 0,0,0,1]);
+}
+function transformPt(m, p){
+  const x=m[0]*p[0]+m[1]*p[1]+m[2]*p[2]+m[3];
+  const y=m[4]*p[0]+m[5]*p[1]+m[6]*p[2]+m[7];
+  const z=m[8]*p[0]+m[9]*p[1]+m[10]*p[2]+m[11];
+  const w=m[12]*p[0]+m[13]*p[1]+m[14]*p[2]+m[15];
+  return [x/w,y/w,z/w];
+}
+function projectPt(p, W, H, fov=560){
+  const z = p[2] + 7.5;
+  if(z<0.1) return null;
+  const sx = p[0]*fov/z + W/2;
+  const sy = -p[1]*fov/z + H/2;
+  return [sx, sy, z];
+}
+
+/* ---- Bracket geometry: list of faces {verts[], color, alpha} ---- */
+function makeCuboid(cx,cy,cz,w,h,d){
+  const hw=w/2,hh=h/2,hd=d/2;
+  const v = [
+    [cx-hw,cy-hh,cz-hd],[cx+hw,cy-hh,cz-hd],[cx+hw,cy+hh,cz-hd],[cx-hw,cy+hh,cz-hd],
+    [cx-hw,cy-hh,cz+hd],[cx+hw,cy-hh,cz+hd],[cx+hw,cy+hh,cz+hd],[cx-hw,cy+hh,cz+hd],
+  ];
+  return {
+    faces:[
+      [v[0],v[1],v[2],v[3]],// front
+      [v[4],v[7],v[6],v[5]],// back
+      [v[0],v[4],v[5],v[1]],// bottom
+      [v[2],v[6],v[7],v[3]],// top
+      [v[0],v[3],v[7],v[4]],// left
+      [v[1],v[5],v[6],v[2]],// right
+    ],
+    edges:[
+      [v[0],v[1]],[v[1],v[2]],[v[2],v[3]],[v[3],v[0]],
+      [v[4],v[5]],[v[5],v[6]],[v[6],v[7]],[v[7],v[4]],
+      [v[0],v[4]],[v[1],v[5]],[v[2],v[6]],[v[3],v[7]],
+    ]
+  };
+}
+
+const PARTS = [
+  { ...makeCuboid(0, 0.2, 0,  4.0, 0.40, 2.5), fill:'#1e2d40', stroke:'#38bdf8' },  // base plate
+  { ...makeCuboid(-1.8,1.5, 0, 0.40,2.60, 2.5), fill:'#1a2637', stroke:'#38bdf8' }, // vertical web
+  { ...makeCuboid(0.5,1.05,0.85,0.30,1.30,0.30),fill:'#16202e', stroke:'#38bdf8' }, // boss
+  { ...makeCuboid(1.3,0.19,0, 0.36,0.42, 0.36), fill:'#0d1523', stroke:'#5ecbfa' }, // hole/cylinder approx
+];
+
+/* Grid lines in XZ plane */
+const GRID_LINES = [];
+for(let i=-4;i<=4;i+=1){
+  GRID_LINES.push([[i,-0.3,-4],[i,-0.3,4]]);
+  GRID_LINES.push([[-4,-0.3,i],[4,-0.3,i]]);
+}
+
+/* Violation marker 3D positions */
+const V_POS = {
+  V001:[-1.6,0.45,1.2], V002:[0.5,1.75,0.95], V003:[-0.5,0.45,-1.0],
+  V004:[-2.05,1.9,-0.55],V005:[-1.8,0.45,0],  V006:[1.3,0.45,0],
+  V007:[0.9,0.45,-1.1],  V008:[0.5,0.45,0.9],
+};
+
+/* Markers layer */
+const markerEls = {};
+VIOLATIONS.forEach(v => {
+  const el = document.createElement('div');
+  el.className = `marker ${v.severity} hidden`;
+  el.dataset.id = v.id;
+  el.title = v.name;
+  markersLayer.appendChild(el);
+  markerEls[v.id] = el;
+});
+
+/* Camera orbit state */
+let camAngleY = 0.55, camAngleX = 0.38;
+let autoRotate = false;
+let isDragging = false, lastMX=0, lastMY=0;
+
+canvas.addEventListener('mousedown', e=>{ isDragging=true; lastMX=e.clientX; lastMY=e.clientY; });
+window.addEventListener('mouseup',   ()=>{ isDragging=false; });
+window.addEventListener('mousemove', e=>{
+  if(!isDragging) return;
+  camAngleY += (e.clientX-lastMX)*0.008;
+  camAngleX += (e.clientY-lastMY)*0.006;
+  camAngleX = Math.max(-0.7, Math.min(0.7, camAngleX));
+  lastMX=e.clientX; lastMY=e.clientY;
+});
+canvas.addEventListener('touchstart',e=>{ isDragging=true; lastMX=e.touches[0].clientX; lastMY=e.touches[0].clientY; },{passive:true});
+canvas.addEventListener('touchend',  ()=>{ isDragging=false; });
+canvas.addEventListener('touchmove', e=>{
+  if(!isDragging) return;
+  camAngleY += (e.touches[0].clientX-lastMX)*0.008;
+  camAngleX += (e.touches[0].clientY-lastMY)*0.006;
+  camAngleX = Math.max(-0.7, Math.min(0.7, camAngleX));
+  lastMX=e.touches[0].clientX; lastMY=e.touches[0].clientY;
+},{passive:true});
+
+function resizeCanvas(){
+  const r = viewport.getBoundingClientRect();
+  if(r.width===0) return;
+  canvas.width  = r.width  * (window.devicePixelRatio||1);
+  canvas.height = r.height * (window.devicePixelRatio||1);
+  canvas.style.width  = r.width+'px';
+  canvas.style.height = r.height+'px';
+}
+new ResizeObserver(resizeCanvas).observe(viewport);
+resizeCanvas();
+
+function getTransform(){
+  return mat4Mul(mat4RotX(camAngleX), mat4RotY(camAngleY));
+}
+
+function drawScene(){
+  const W=canvas.width, H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  /* Background gradient */
+  const bg = ctx.createRadialGradient(W/2,H*0.35,0, W/2,H/2,Math.max(W,H)*0.7);
+  bg.addColorStop(0,'#101a26'); bg.addColorStop(1,'#080c12');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+
+  const M = getTransform();
+
+  /* Grid */
+  ctx.strokeStyle='rgba(31,74,92,0.35)'; ctx.lineWidth=0.8*(canvas.width/800);
+  GRID_LINES.forEach(([a,b])=>{
+    const pa=projectPt(transformPt(M,a),W,H);
+    const pb=projectPt(transformPt(M,b),W,H);
+    if(!pa||!pb) return;
+    ctx.beginPath(); ctx.moveTo(pa[0],pa[1]); ctx.lineTo(pb[0],pb[1]); ctx.stroke();
+  });
+
+  /* Compute all face depths for painter's sort */
+  const drawList = [];
+  PARTS.forEach(part=>{
+    part.faces.forEach(face=>{
+      const pts = face.map(p=>projectPt(transformPt(M,p),W,H));
+      if(pts.some(p=>!p)) return;
+      const avgZ = pts.reduce((s,p)=>s+p[2],0)/pts.length;
+      drawList.push({type:'face',pts,fill:part.fill,avgZ});
+    });
+    part.edges.forEach(([a,b])=>{
+      const pa=projectPt(transformPt(M,a),W,H);
+      const pb=projectPt(transformPt(M,b),W,H);
+      if(!pa||!pb) return;
+      const avgZ=(pa[2]+pb[2])/2;
+      drawList.push({type:'edge',pa,pb,stroke:part.stroke,avgZ});
+    });
+  });
+
+  drawList.sort((a,b)=>b.avgZ-a.avgZ);
+  drawList.forEach(item=>{
+    if(item.type==='face'){
+      ctx.beginPath();
+      ctx.moveTo(item.pts[0][0],item.pts[0][1]);
+      item.pts.slice(1).forEach(p=>ctx.lineTo(p[0],p[1]));
+      ctx.closePath();
+      ctx.fillStyle=item.fill; ctx.fill();
+    } else {
+      ctx.strokeStyle=item.stroke;
+      ctx.lineWidth=1.1*(canvas.width/800);
+      ctx.globalAlpha=0.55;
+      ctx.beginPath();
+      ctx.moveTo(item.pa[0],item.pa[1]);
+      ctx.lineTo(item.pb[0],item.pb[1]);
+      ctx.stroke();
+      ctx.globalAlpha=1;
+    }
+  });
+
+  /* Update marker positions */
+  const rect = viewport.getBoundingClientRect();
+  Object.entries(V_POS).forEach(([id,pos])=>{
+    const tp = transformPt(M, pos);
+    const pp = projectPt(tp, W, H);
+    const el = markerEls[id];
+    if(!el) return;
+    if(!pp){ el.style.display='none'; return; }
+    el.style.display='';
+    el.style.left = (pp[0]/(window.devicePixelRatio||1)) + 'px';
+    el.style.top  = (pp[1]/(window.devicePixelRatio||1)) + 'px';
+  });
+}
+
+function updateMarkers(visibleIds){
+  Object.keys(markerEls).forEach(id=>{
+    markerEls[id].classList.toggle('hidden', !visibleIds.has(id));
+  });
+}
+
+function animateViewport(){
+  requestAnimationFrame(animateViewport);
+  if(autoRotate) camAngleY += 0.006;
+  drawScene();
+}
+animateViewport();
+
+/* ============================================================
+   SELF-CONTAINED CANVAS CHARTS (no Chart.js dependency)
+   ============================================================ */
+
+/* ---- Donut chart ---- */
+const donutCanvas = document.getElementById('severityChart');
+const donutCtx = donutCanvas.getContext('2d');
+let donutData = [0,0,0,0];
+const DONUT_COLORS = ['#f43f5e','#fb923c','#facc15','#34d399'];
+const DONUT_LABELS = ['Critical','High','Medium','Low'];
+
+function resizeDonut(){
+  const dpr = window.devicePixelRatio||1;
+  const w = donutCanvas.offsetWidth || 300;
+  const h = donutCanvas.offsetHeight || 220;
+  donutCanvas.width  = w * dpr;
+  donutCanvas.height = h * dpr;
+  drawDonut();
+}
+new ResizeObserver(resizeDonut).observe(donutCanvas.parentElement);
+
+function drawDonut(){
+  const W=donutCanvas.width, H=donutCanvas.height, dpr=window.devicePixelRatio||1;
+  if(!W || !H) return;
+  donutCtx.clearRect(0,0,W,H);
+
+  // Dark background
+  donutCtx.fillStyle='#10151f';
+  donutCtx.fillRect(0,0,W,H);
+
+  const cx=W/2, cy=H*0.47, r=Math.min(W,H*0.72)*0.34, inner=r*0.60;
+  const total=donutData.reduce((a,b)=>a+b,0);
+
+  if(total===0){
+    // Empty state ring
+    donutCtx.beginPath();
+    donutCtx.arc(cx,cy,r,0,Math.PI*2);
+    donutCtx.arc(cx,cy,inner,0,Math.PI*2,true);
+    donutCtx.fillStyle='#1c2533'; donutCtx.fill();
+    donutCtx.fillStyle='#5b6779'; donutCtx.font=`${12*dpr}px Inter,sans-serif`;
+    donutCtx.textAlign='center'; donutCtx.textBaseline='middle';
+    donutCtx.fillText('No data',cx,cy);
+  } else {
+    let angle=-Math.PI/2;
+    donutData.forEach((val,i)=>{
+      if(val===0) return;
+      const sweep=(val/total)*Math.PI*2;
+      donutCtx.beginPath();
+      donutCtx.moveTo(cx,cy);
+      donutCtx.arc(cx,cy,r,angle,angle+sweep);
+      donutCtx.arc(cx,cy,inner,angle+sweep,angle,true);
+      donutCtx.closePath();
+      donutCtx.fillStyle=DONUT_COLORS[i]; donutCtx.fill();
+      angle+=sweep;
+    });
+    // Center text
+    donutCtx.fillStyle='#e7edf6';
+    donutCtx.font=`bold ${Math.round(22*dpr)}px JetBrains Mono,monospace`;
+    donutCtx.textAlign='center'; donutCtx.textBaseline='middle';
+    donutCtx.fillText(total, cx, cy-8*dpr);
+    donutCtx.fillStyle='#8a96ab';
+    donutCtx.font=`${10*dpr}px Inter,sans-serif`;
+    donutCtx.fillText('violations', cx, cy+12*dpr);
+  }
+
+  // Legend
+  const legendY = cy+r+22*dpr;
+  const itemW = W/4;
+  DONUT_LABELS.forEach((lbl,i)=>{
+    const lx = itemW*i + itemW/2;
+    donutCtx.fillStyle=DONUT_COLORS[i];
+    donutCtx.fillRect(lx-22*dpr, legendY, 10*dpr, 10*dpr);
+    donutCtx.fillStyle='#8a96ab';
+    donutCtx.font=`${10*dpr}px Inter,sans-serif`;
+    donutCtx.textAlign='left';
+    donutCtx.fillText(lbl, lx-10*dpr, legendY+9*dpr);
+  });
+}
+
+setTimeout(resizeDonut, 50);
+
+/* ---- Line / trend chart ---- */
+const trendCanvas = document.getElementById('trendChart');
+const trendCtx = trendCanvas.getContext('2d');
+const trendHistory = { hero:[], bajaj:[], tvs:[], varroc:[] };
+const TREND_SEED = {
+  hero:   [52,59,64,68,73],
+  bajaj:  [48,54,60,67,71],
+  tvs:    [55,61,66,70,76],
+  varroc: [38,44,50,56,62],
+};
+
+function buildTrendLabels(profileKey){
+  const n=TREND_SEED[profileKey].length;
+  const labels=Array.from({length:n},(_,i)=>`Rev ${i+1}`);
+  trendHistory[profileKey].forEach((_,i)=>labels.push(`Scan ${i+1}`));
+  return labels;
+}
+function buildTrendData(profileKey){
+  return [...TREND_SEED[profileKey], ...trendHistory[profileKey]];
+}
+
+function resizeTrend(){
+  const dpr = window.devicePixelRatio||1;
+  const w = trendCanvas.offsetWidth || 400;
+  const h = trendCanvas.offsetHeight || 220;
+  trendCanvas.width  = w * dpr;
+  trendCanvas.height = h * dpr;
+  drawTrend();
+}
+new ResizeObserver(resizeTrend).observe(trendCanvas.parentElement);
+
+function drawTrend(){
+  const W=trendCanvas.width, H=trendCanvas.height, dpr=window.devicePixelRatio||1;
+  if(!W || !H) return;
+  trendCtx.clearRect(0,0,W,H);
+
+  // Dark background
+  trendCtx.fillStyle='#10151f';
+  trendCtx.fillRect(0,0,W,H);
+  const pad={l:38*dpr, r:18*dpr, t:18*dpr, b:40*dpr};
+  const cw=W-pad.l-pad.r, ch=H-pad.t-pad.b;
+  const data=buildTrendData(state.profile);
+  const labels=buildTrendLabels(state.profile);
+  if(!data.length){ drawTrend_empty(W,H,dpr); return; }
+
+  const minV=0, maxV=100;
+  const xStep = data.length>1 ? cw/(data.length-1) : cw;
+
+  function px(i){ return pad.l + i*xStep; }
+  function py(v){ return pad.t + ch*(1-(v-minV)/(maxV-minV)); }
+
+  // Grid lines
+  [0,25,50,75,100].forEach(v=>{
+    const y=py(v);
+    trendCtx.strokeStyle='#1c2533'; trendCtx.lineWidth=1;
+    trendCtx.beginPath(); trendCtx.moveTo(pad.l,y); trendCtx.lineTo(pad.l+cw,y); trendCtx.stroke();
+    trendCtx.fillStyle='#5b6779'; trendCtx.font=`${9*dpr}px Inter,sans-serif`;
+    trendCtx.textAlign='right'; trendCtx.textBaseline='middle';
+    trendCtx.fillText(v, pad.l-6*dpr, y);
+  });
+
+  // Fill area
+  trendCtx.beginPath();
+  trendCtx.moveTo(px(0), py(data[0]));
+  data.forEach((v,i)=>{ if(i>0) trendCtx.lineTo(px(i), py(v)); });
+  trendCtx.lineTo(px(data.length-1), py(0));
+  trendCtx.lineTo(px(0), py(0));
+  trendCtx.closePath();
+  trendCtx.fillStyle='rgba(56,189,248,0.10)'; trendCtx.fill();
+
+  // Line
+  trendCtx.beginPath();
+  trendCtx.moveTo(px(0), py(data[0]));
+  data.forEach((v,i)=>{ if(i>0) trendCtx.lineTo(px(i), py(v)); });
+  trendCtx.strokeStyle='#38bdf8'; trendCtx.lineWidth=2*dpr;
+  trendCtx.lineJoin='round'; trendCtx.stroke();
+
+  // Points + labels
+  const seedCount = TREND_SEED[state.profile].length;
+  data.forEach((v,i)=>{
+    const isNew = i >= seedCount;
+    trendCtx.beginPath();
+    trendCtx.arc(px(i), py(v), (isNew?5:3.5)*dpr, 0, Math.PI*2);
+    trendCtx.fillStyle = isNew ? '#38bdf8' : '#2d6b8a';
+    trendCtx.fill();
+    if(isNew){
+      trendCtx.fillStyle='#e7edf6';
+      trendCtx.font=`bold ${9*dpr}px JetBrains Mono,monospace`;
+      trendCtx.textAlign='center'; trendCtx.textBaseline='bottom';
+      trendCtx.fillText(v, px(i), py(v)-7*dpr);
+    }
+    // X labels — only show some to avoid clutter
+    if(i===0 || i===data.length-1 || isNew){
+      trendCtx.fillStyle='#5b6779'; trendCtx.font=`${9*dpr}px Inter,sans-serif`;
+      trendCtx.textAlign='center'; trendCtx.textBaseline='top';
+      trendCtx.fillText(labels[i], px(i), pad.t+ch+8*dpr);
+    }
+  });
+}
+
+function drawTrend_empty(W,H,dpr){
+  trendCtx.fillStyle='#5b6779'; trendCtx.font=`${12*dpr}px Inter,sans-serif`;
+  trendCtx.textAlign='center'; trendCtx.textBaseline='middle';
+  trendCtx.fillText('Run a scan to populate chart', W/2, H/2);
+}
+
+function refreshTrendChart(){
+  drawTrend();
+}
+setTimeout(resizeTrend, 50);
+
+/* ============================================================
+   RENDERING LOGIC
+   ============================================================ */
+function getVisible(){
+  if(!state.hasRun) return [];
+  return VIOLATIONS
+    .filter(v => v.profiles.includes(state.profile) && v.weight >= state.threshold)
+    .sort((a,b) => b.weight - a.weight);
+}
+
+function computeScore(visible){
+  if(!state.hasRun) return 0;
+  const penalty = visible.reduce((sum, v) => sum + SEVERITY_FACTOR[v.severity], 0);
+  return Math.max(28, 100 - penalty);
+}
+
+function violationCard(v, i){
+  const prev = prevWeights[v.id];
+  let deltaHtml = '';
+  if(prev !== undefined && state.scanCount > 1){
+    const diff = v.weight - prev;
+    if(Math.abs(diff) >= 0.01){
+      const sign = diff > 0 ? '+' : '';
+      const cls = diff > 0 ? 'up' : 'down';
+      deltaHtml = `<span class="vc-delta ${cls}">${sign}${diff.toFixed(2)}</span>`;
+    } else {
+      deltaHtml = `<span class="vc-delta same">±0.00</span>`;
+    }
+  }
+  return `
+  <div class="violation-card ${v.severity}" data-id="${v.id}" style="animation-delay:${i*50}ms">
+    <div class="vc-top">
+      <span class="severity-badge ${v.severity}">${v.severity}</span>
+      <span class="vc-id">${v.id}</span>
+      ${deltaHtml}
+      <span class="vc-conf">conf ${v.weight.toFixed(2)}</span>
+    </div>
+    <h3>${v.name}</h3>
+    <p class="vc-feature">${v.feature}</p>
+    <p class="vc-method">Detection method: ${v.method}</p>
+    <p class="vc-suggestion"><strong>Suggested fix:</strong> ${v.suggestion}</p>
+    <button class="locate-btn" data-id="${v.id}">Locate in model</button>
+  </div>`;
+}
+
+function renderViolationList(visible){
+  const list = document.getElementById('violationList');
+  document.getElementById('violationCount').textContent = visible.length;
+  if(!state.hasRun){
+    list.innerHTML = `<div class="empty-state">
+      <h3>Awaiting validation run</h3>
+      <p>Choose an active design standard and confidence threshold, then click <strong>Run Validation</strong> to scan <strong>bracket_mount_rev05.sldprt</strong> for rule violations.</p>
+    </div>`;
+    return;
+  }
+  if(visible.length === 0){
+    list.innerHTML = `<div class="empty-state">
+      <h3>No violations found</h3>
+      <p>Nothing meets the confidence threshold of <strong>${state.threshold.toFixed(2)}</strong> under <strong>${PROFILES[state.profile]}</strong>. Try lowering the threshold.</p>
+    </div>`;
+    return;
+  }
+  list.innerHTML = visible.map(violationCard).join('');
+}
+
+function renderMarkers(visible){
+  const visibleIds = new Set(visible.map(v => v.id));
+  updateMarkers(visibleIds);
+}
+
+/* Animated counter for stats */
+function animateCount(el, target, isFloat=false, suffix=''){
+  const start = parseFloat(el.textContent.replace(/[^0-9.]/g,'')) || 0;
+  const frames = 24;
+  let f = 0;
+  const tick = setInterval(()=>{
+    f++;
+    const val = start + (target - start) * (f/frames);
+    el.textContent = isFloat ? val.toFixed(2)+suffix : Math.round(val).toLocaleString()+suffix;
+    if(f >= frames) clearInterval(tick);
+  }, 18);
+}
+
+function flashStatCard(id){
+  const card = document.getElementById(id);
+  card.classList.add('flash-update');
+  setTimeout(()=>card.classList.remove('flash-update'), 800);
+}
+
+function renderStats(visible){
+  if(!state.hasRun){
+    ['statFaces','statTime','statViolations','statStandard'].forEach(id=>{ document.getElementById(id).textContent='--'; });
+    document.getElementById('statFacesSub').textContent = '';
+    document.getElementById('statTimeSub').textContent = '';
+    document.getElementById('statViolationsSub').textContent = '';
+    document.getElementById('statStandardSub').textContent = '';
+    document.getElementById('statStandard').textContent = PROFILES[state.profile];
+    return;
+  }
+
+  /* Faces — slight jitter per scan */
+  state.lastFaces = randBetween(1230, 1260);
+  state.lastEdges = randBetween(2740, 2790);
+
+  /* Reset preview opacity */
+  ['statFaces','statTime','statViolations','statStandard'].forEach(id=>{
+    const el = document.getElementById(id);
+    if(el) el.style.opacity = '1';
+  });
+  document.getElementById('faceEdgeEl').textContent = `${state.lastFaces.toLocaleString()} faces · ${state.lastEdges.toLocaleString()} edges`;
+
+  animateCount(document.getElementById('statFaces'), state.lastFaces);
+  flashStatCard('statCardFaces');
+  document.getElementById('statFacesSub').textContent = `${state.lastEdges.toLocaleString()} edges`;
+
+  /* Inference time */
+  state.lastInferenceMs = randBetween(320, 720);
+  animateCount(document.getElementById('statTime'), state.lastInferenceMs, false, ' ms');
+  flashStatCard('statCardTime');
+  document.getElementById('statTimeSub').textContent = state.lastInferenceMs < 500 ? '✓ Under 500 ms target' : 'Slightly above target';
+
+  /* Violations */
+  animateCount(document.getElementById('statViolations'), visible.length);
+  flashStatCard('statCardViolations');
+  const critCount = visible.filter(v=>v.severity==='critical').length;
+  document.getElementById('statViolationsSub').textContent = critCount > 0 ? `${critCount} critical` : 'No critical issues';
+
+  /* Standard */
+  document.getElementById('statStandard').textContent = PROFILES[state.profile];
+  flashStatCard('statCardStandard');
+  document.getElementById('statStandardSub').textContent = `Scan #${state.scanCount}`;
+}
+
+function updateDonut(visible){
+  const counts = [0,0,0,0];
+  visible.forEach(v => {
+    if(v.severity==='critical') counts[0]++;
+    else if(v.severity==='high') counts[1]++;
+    else if(v.severity==='medium') counts[2]++;
+    else counts[3]++;
+  });
+  donutData = counts;
+  drawDonut();
+}
+
+function setScore(score){
+  const ring = document.getElementById('scoreRing');
+  const circumference = 2 * Math.PI * 34;
+  const valueEl = document.getElementById('scoreValue');
+  const subEl = document.getElementById('scoreSub');
+  if(!state.hasRun){
+    ring.style.strokeDashoffset = circumference;
+    ring.style.stroke = '#2a3441';
+    valueEl.textContent = '--';
+    subEl.textContent = 'Awaiting scan';
+    return;
+  }
+  const offset = circumference * (1 - score / 100);
+  ring.style.strokeDashoffset = offset;
+  let color = '#34d399', label = 'Good';
+  if(score < 80){ color = '#facc15'; label = 'Needs review'; }
+  if(score < 60){ color = '#fb923c'; label = 'At risk'; }
+  if(score < 40){ color = '#f43f5e'; label = 'Critical issues'; }
+  ring.style.stroke = color;
+  /* animate score number */
+  const from = parseInt(valueEl.textContent) || 0;
+  let f = 0;
+  const frames = 30;
+  const t = setInterval(()=>{
+    f++;
+    valueEl.textContent = Math.round(from + (score - from)*(f/frames));
+    if(f >= frames){ valueEl.textContent = score; clearInterval(t); }
+  }, 20);
+  subEl.textContent = label;
+}
+
+function renderAll(){
+  const visible = getVisible();
+  currentVisible = visible;
+  currentScore = computeScore(visible);
+  renderViolationList(visible);
+  renderMarkers(visible);
+  renderStats(visible);
+  updateDonut(visible);
+  setScore(currentScore);
+}
+
+/* ============================================================
+   SCAN ANIMATION
+   ============================================================ */
+const scanOverlay = document.getElementById('scanOverlay');
+const scanText = document.getElementById('scanText');
+const scanProgressFill = document.getElementById('scanProgressFill');
+const runBtn = document.getElementById('runBtn');
+
+function scanSteps(){
+  const facesStr = `${state.lastFaces.toLocaleString()} faces`;
+  const checksumShort = `sha256:${randHex(6)}…${randHex(4)}`;
+  return [
+    { text:`Connecting to SolidWorks Add-in v2.1.0 — session ${genSessionId()}…`,   pct:10 },
+    { text:`Streaming B-Rep graph (${facesStr}, ${state.lastEdges.toLocaleString()} edges)…`,   pct:28 },
+    { text:`Computing ${checksumShort}…`,                                              pct:42 },
+    { text:`Running 4-layer GAT inference (8 attention heads)…`,                       pct:60 },
+    { text:`Cross-checking symbolic rules engine — ${PROFILES[state.profile]}…`,       pct:75 },
+    { text:`Applying confidence threshold ${state.threshold.toFixed(2)}…`,             pct:88 },
+    { text:`Compiling violation manifest…`,                                             pct:96 },
+    { text:`Scan complete — results ready`,                                             pct:100 },
+  ];
+}
+
+function genSessionId(){
+  const d = new Date();
+  const ymd = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+  return `CSN-${ymd}-${String(randBetween(10,99)).padStart(4,'0')}`;
+}
+
+function runValidation(){
+  if(runningScan) return;
+  runningScan = true;
+  runBtn.disabled = true;
+  runBtn.textContent = 'Scanning…';
+  scanOverlay.classList.add('active');
+  scanProgressFill.style.width = '0%';
+
+  /* Jitter violation weights for this scan */
+  jitterViolations();
+
+  const steps = scanSteps();
+  const sid = genSessionId();
+
+  /* Update plugin strip session & checksum */
+  document.getElementById('psSession').textContent = sid;
+  updateLastStream();
+
+  appendLog(`Validation triggered — standard: ${PROFILES[state.profile]}`, 'info');
+  appendLog(`Session ID assigned: ${sid}`, 'dim');
+
+  let i = 0;
+  scanText.textContent = steps[0].text;
+  scanProgressFill.style.width = steps[0].pct + '%';
+
+  const timer = setInterval(()=>{
+    i++;
+    if(i < steps.length){
+      scanText.textContent = steps[i].text;
+      scanProgressFill.style.width = steps[i].pct + '%';
+      /* log key steps */
+      if(i===1) appendLog(`B-Rep stream initiated — ${state.lastFaces.toLocaleString()} faces`, 'dim');
+      if(i===3) appendLog('GAT inference started — 4 layers × 8 heads', 'dim');
+      if(i===5) appendLog(`Rules engine applied — threshold ${state.threshold.toFixed(2)}`, 'dim');
+    } else {
+      clearInterval(timer);
+      const ms = randBetween(320, 720);
+
+      /* Update plugin strip */
+      document.getElementById('psChecksum').textContent = `sha256:${randHex(6)}…${randHex(4)}`;
+      updateLastStream();
+
+      scanOverlay.classList.remove('active');
+      runningScan = false;
+      runBtn.disabled = false;
+      runBtn.textContent = 'Run Validation';
+      state.hasRun = true;
+      state.scanCount++;
+
+      const visible = getVisible();
+      const score = computeScore(visible);
+
+      /* Push score into trend history */
+      trendHistory[state.profile].push(score);
+      refreshTrendChart();
+      document.getElementById('scanCountLabel').textContent = `${state.scanCount} scan${state.scanCount===1?'':'s'} this session`;
+
+      /* Viewport footer */
+      document.getElementById('vfLeft').textContent = `Last scan: ${fmtDatetime(new Date())}`;
+      document.getElementById('vfRight').textContent = `Inference: ${ms} ms · ${visible.length} violation${visible.length===1?'':'s'}`;
+
+      renderAll();
+
+      /* Show and populate analysis panel */
+      populateAnalysisPanel(visible);
+
+      /* Toasts */
+      const crit = visible.filter(v=>v.severity==='critical').length;
+      if(crit > 0) showToast(`⚠ ${crit} critical violation${crit>1?'s':''} detected — review required before release.`);
+      else if(visible.length === 0) showToast(`✓ No violations above threshold ${state.threshold.toFixed(2)}. Model looks clean.`);
+      else showToast(`Scan #${state.scanCount} complete — ${visible.length} violation${visible.length===1?'':'s'} found. Score: ${score}/100.`);
+
+      appendLog(`Scan #${state.scanCount} complete — ${visible.length} violations, score ${score}/100, ${ms} ms`, 'ok');
+    }
+  }, 480);
+}
+
+/* ============================================================
+   PDF EXPORT
+   ============================================================ */
+function exportReport(){
+  if(!state.hasRun){ showToast('Run a validation scan before exporting a report.'); return; }
+  const lines = [
+    'CADSense AI - Design Validation Report',
+    '========================================',
+    `Generated: ${new Date().toLocaleString()}`,
+    `Part: bracket_mount_rev05.sldprt  |  SolidWorks 2024 SP4`,
+    `Active design standard: ${PROFILES[state.profile]}`,
+    `Confidence threshold: ${state.threshold.toFixed(2)}`,
+    `Compliance score: ${currentScore} / 100`,
+    `Faces analyzed: ${state.lastFaces.toLocaleString()}  |  Inference time: ${state.lastInferenceMs} ms`,
+    '',
+    'VIOLATIONS DETECTED',
+    '-------------------',
+  ];
+  if(currentVisible.length === 0){
+    lines.push('No violations above the configured confidence threshold.');
+  } else {
+    currentVisible.forEach(v => {
+      lines.push('');
+      lines.push(`[${v.severity.toUpperCase()}] ${v.id} — ${v.name}  (conf: ${v.weight.toFixed(2)})`);
+      lines.push(`Feature: ${v.feature}`);
+      lines.push(`Method:  ${v.method}`);
+      lines.push(`Fix:     ${v.suggestion}`);
+    });
+  }
+  const blob = new Blob([lines.join('\n')], {type:'text/plain'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href=url; a.download='cadsense_validation_report.txt'; a.click();
+  URL.revokeObjectURL(url);
+  appendLog('Text report exported', 'ok');
+  showToast('Validation report downloaded as .txt');
+}
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+let toastTimer = null;
+function showToast(message){
+  const toast = document.getElementById('toast');
+  toast.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=> toast.classList.remove('show'), 3200);
+}
+
+/* ============================================================
+   EVENTS
+   ============================================================ */
+document.getElementById('profileSelect').addEventListener('change', e=>{
+  state.profile = e.target.value;
+  if(state.hasRun){
+    renderAll();
+    refreshTrendChart();
+    appendLog(`Standard switched to: ${PROFILES[state.profile]}`, 'info');
+  } else {
+    renderStats([]);
+  }
+});
+
+document.getElementById('thresholdSlider').addEventListener('input', e=>{
+  state.threshold = parseFloat(e.target.value);
+  document.getElementById('thresholdValue').textContent = state.threshold.toFixed(2);
+  if(state.hasRun) renderAll();
+});
+
+runBtn.addEventListener('click', runValidation);
+document.getElementById('exportBtn').addEventListener('click', exportReport);
+
+document.getElementById('autoRotateBtn').addEventListener('click', e=>{
+  autoRotate = !autoRotate;
+  e.target.textContent = `Auto-rotate: ${autoRotate ? 'on' : 'off'}`;
+  e.target.classList.toggle('on', autoRotate);
+});
+
+document.getElementById('violationList').addEventListener('click', e=>{
+  const btn = e.target.closest('.locate-btn');
+  if(!btn) return;
+  const id = btn.dataset.id;
+  const marker = markerEls[id];
+  marker.classList.remove('locate-pulse');
+  requestAnimationFrame(()=> marker.classList.add('locate-pulse'));
+  setTimeout(()=> marker.classList.remove('locate-pulse'), 1400);
+  const card = document.querySelector(`.violation-card[data-id="${id}"]`);
+  if(card){ card.classList.add('flash'); setTimeout(()=>card.classList.remove('flash'), 1100); }
+  appendLog(`Marker ${id} located in viewport`, 'dim');
+});
+
+/* ============================================================
+   PRE-FILL EMPTY FIELDS ON LOAD
+   ============================================================ */
+function preFillFields(){
+  /* Plugin strip */
+  document.getElementById('psLastStream').textContent = fmtDatetime(new Date());
+  document.getElementById('psLatency').textContent = `${randBetween(18,72)} ms`;
+
+  /* Score ring sub-label already says 'Awaiting scan' — leave it */
+
+  /* Viewport footer — give context instead of dashes */
+  document.getElementById('vfLeft').textContent = 'B-Rep graph ready — 1,248 faces · 2,764 edges pre-loaded';
+  document.getElementById('vfRight').textContent = 'Violations will highlight within ~800 ms of scan completion';
+
+  /* Stats pre-fill with dim preview data */
+  setStatPreview('statFaces',  '1,248',   '2,764 edges (pre-loaded)');
+  setStatPreview('statTime',   '< 800 ms','Target inference window');
+  setStatPreview('statViolations', '—',   'Run scan to detect');
+  setStatPreview('statStandard', 'Hero MotoCorp', 'Body Panel Std v3');
+}
+
+function setStatPreview(valueId, val, sub){
+  const el = document.getElementById(valueId);
+  if(el){ el.textContent = val; el.style.opacity = '0.45'; }
+  const subId = valueId + 'Sub';
+  const subEl = document.getElementById(subId);
+  if(subEl){ subEl.textContent = sub; }
+}
+
+/* ============================================================
+   ANALYSIS PANEL POPULATION
+   ============================================================ */
+const RECS = {
+  critical:[
+    { tag:'critical', title:'Increase fillet radius to ≥ 2 mm', body:'Stress concentration at underfilled fillets can cause fatigue crack initiation under cyclic loading. Per DIN 509 and Hero Body Panel Std v3, minimum r = 2 mm.' },
+  ],
+  high:[
+    { tag:'high', title:'Redesign thin-wall sections to ≥ 1.5 mm', body:'Walls below 1.5 mm risk sink marks in injection-moulded variants and reduce structural rigidity. Update nominal + tolerances in drawing.' },
+    { tag:'high', title:'Add primary GD&T datum plane reference', body:'Missing datum callout on the primary reference face makes downstream inspection ambiguous. Add datum A on the flat mounting face.' },
+    { tag:'high', title:'Increase weld clearance to 25 mm', body:'Tool access for MIG/TIG welding requires minimum 25 mm clearance. Current 18 mm gap will cause reachability failures on assembly line.' },
+  ],
+  medium:[
+    { tag:'medium', title:'Apply 2° draft to all moulded faces', body:'Current 0.8° draft will cause part ejection issues in high-volume moulding. Increase to 2° minimum on all draw-direction faces.' },
+    { tag:'medium', title:'Deepen threaded bores to 1.5× M8 = 12 mm', body:'Shallow thread engagement reduces pull-out load capacity by ~40%. Standard requires minimum 1.5× nominal diameter for metric threads.' },
+    { tag:'medium', title:'Correct bolt hole PCD deviation', body:'4× M8 bolt circle deviates 0.3 mm from 64 mm nominal. Apply symmetric constraint in sketch; tolerance should be ±0.05 mm.' },
+  ],
+  info:[
+    { tag:'info', title:'Surface Ra ≤ 1.6 µm on mating faces', body:'Update surface finish callout on mating face from Ra 3.2 µm to Ra 1.6 µm, or specify a fine machining pass in the process plan.' },
+    { tag:'info', title:'Consider adding assembly clearance annotation', body:'No assembly clearance notes on the inter-part edges. Adding minimum clearance callouts will improve first-article inspection accuracy.' },
+  ]
+};
+
+function buildRecs(visible){
+  const hasCrit   = visible.some(v=>v.severity==='critical');
+  const hasHigh   = visible.some(v=>v.severity==='high');
+  const hasMed    = visible.some(v=>v.severity==='medium');
+  let recs = [];
+  if(hasCrit)  recs = recs.concat(RECS.critical);
+  if(hasHigh)  recs = recs.concat(RECS.high);
+  if(hasMed)   recs = recs.concat(RECS.medium);
+  recs = recs.concat(RECS.info.slice(0,2));
+  return recs.slice(0,6);
+}
+
+function populateAnalysisPanel(visible){
+  const panel = document.getElementById('analysisPanel');
+  panel.classList.add('visible');
+
+  /* Scan label */
+  document.getElementById('analysisScanLabel').textContent = `Scan #${state.scanCount} · ${fmtDatetime(new Date())}`;
+
+  /* Part metadata */
+  const revs = ['Rev A','Rev B','Rev C','Rev D'];
+  document.getElementById('aRevision').textContent = revs[Math.min(state.scanCount-1, revs.length-1)];
+  document.getElementById('aLastMod').textContent = fmtDatetime(new Date());
+  document.getElementById('aFileSize').textContent = `${randBetween(2100,2800)} KB`;
+  document.getElementById('aFaces').textContent   = state.lastFaces.toLocaleString();
+  document.getElementById('aEdges').textContent   = state.lastEdges.toLocaleString();
+
+  /* Material derived */
+  const vol = randFloat(42.5, 48.2, 1);
+  document.getElementById('aVolume').textContent      = `${vol} cm³`;
+  document.getElementById('aMass').textContent        = `${(vol * 7.85 / 1000).toFixed(3)} kg`;
+  document.getElementById('aSurfaceArea').textContent = `${randFloat(310, 360, 1)} cm²`;
+
+  /* GNN metrics */
+  document.getElementById('gnnInference').textContent = `${state.lastInferenceMs}`;
+  document.getElementById('gnnEdges').textContent     = state.lastEdges.toLocaleString();
+  document.getElementById('gnnNodes').textContent     = state.lastFaces.toLocaleString();
+  document.getElementById('gnnBatch').textContent     = `BTH-${randHex(8)}`;
+
+  /* Tolerance audit */
+  function setTol(valId, stId, val, ok){
+    document.getElementById(valId).textContent = val;
+    const st = document.getElementById(stId);
+    st.textContent = ok ? '✓ Pass' : '✗ Fail';
+    st.className = ok ? 'feat-ok' : 'feat-err';
+  }
+  const filletOk = !visible.some(v=>v.id==='V001');
+  const wallOk   = !visible.some(v=>v.id==='V002');
+  const draftOk  = !visible.some(v=>v.id==='V004');
+  const threadOk = !visible.some(v=>v.id==='V006');
+  const pcdOk    = !visible.some(v=>v.id==='V008');
+  const weldOk   = !visible.some(v=>v.id==='V005');
+  const raOk     = !visible.some(v=>v.id==='V007');
+  setTol('tolFillet', 'tolFilletSt', filletOk ? `${randFloat(2.0,2.4,1)} mm` : '1.1 mm', filletOk);
+  setTol('tolWall',   'tolWallSt',   wallOk   ? `${randFloat(1.5,2.0,1)} mm` : '1.1 mm', wallOk);
+  setTol('tolDraft',  'tolDraftSt',  draftOk  ? `${randFloat(1.6,2.2,1)}°`   : '0.8°',   draftOk);
+  setTol('tolThread', 'tolThreadSt', threadOk ? `${randFloat(12.0,14.0,1)} mm`:'9.0 mm', threadOk);
+  setTol('tolPCD',    'tolPCDSt',    pcdOk    ? `${randFloat(63.95,64.05,2)} mm`:`63.70 mm`, pcdOk);
+  setTol('tolWeld',   'tolWeldSt',   weldOk   ? `${randBetween(26,30)} mm`   : '18 mm',  weldOk);
+  setTol('tolRa',     'tolRaSt',     raOk     ? `${randFloat(1.2,1.5,1)} µm` : '3.2 µm', raOk);
+
+  /* Feature breakdown */
+  function setFF(countId, flagId, count, flagged){
+    document.getElementById(countId).textContent = count;
+    const el = document.getElementById(flagId);
+    el.textContent = flagged > 0 ? flagged : '—';
+    el.className = flagged > 0 ? 'feat-warn' : 'feat-ok';
+  }
+  setFF('ffFillet', 'ffFilletF', randBetween(22,30), filletOk?0:randBetween(1,3));
+  setFF('ffHole',   'ffHoleF',   randBetween(8,14),  threadOk?0:1);
+  setFF('ffPlanar', 'ffPlanarF', randBetween(40,60), 0);
+  setFF('ffCyl',    'ffCylF',    randBetween(10,16), 0);
+  setFF('ffBoss',   'ffBossF',   randBetween(4,8),   0);
+  setFF('ffDraft',  'ffDraftF',  randBetween(12,20), draftOk?0:1);
+  setFF('ffWeld',   'ffWeldF',   randBetween(6,10),  weldOk?0:1);
+  setFF('ffGDT',    'ffGDTF',    randBetween(14,22), visible.some(v=>v.id==='V003')?randBetween(1,3):0);
+
+  /* Recommendations */
+  const recs = buildRecs(visible);
+  document.getElementById('recList').innerHTML = recs.map(r=>`
+    <div class="rec-item">
+      <span class="rec-tag ${r.tag}">${r.tag}</span>
+      <strong>${r.title}</strong>
+      ${r.body}
+    </div>`).join('');
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+renderStats([]);
+renderAll();
+preFillFields();
+
+/* Boot sequence */
+setTimeout(()=> showToast('Plugin simulation active — CAD fixture pre-loaded. Click Run Validation to begin.'), 600);
+setTimeout(()=>{
+  updateLastStream();
+  appendLog('B-Rep graph hash verified — ready to scan', 'ok');
+}, 900);
+setTimeout(()=> runValidation(), 1400);
+</script>
+</body>
+</html>
